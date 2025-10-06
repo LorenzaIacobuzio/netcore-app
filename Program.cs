@@ -1,25 +1,45 @@
+using Microsoft.EntityFrameworkCore;
+using netcore_app.Data;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-
 builder.Services.AddControllers();
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+using (var scope = app.Services.CreateScope())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var retries = 10;
+    while (true)
+    {
+        try
+        {
+            db.Database.EnsureCreated();
+            Console.WriteLine("Database and tables ensured.");
+            break;
+        }
+        catch (Exception ex)
+        {
+            retries--;
+            if (retries <= 0) throw;
+            Console.WriteLine($"DB not ready, retrying in 3s... {ex.Message}");
+            Thread.Sleep(3000);
+        }
+    }
 }
 
+
+
 app.UseHttpsRedirection();
-
 app.UseAuthorization();
-
 app.MapControllers();
 
 app.Run();

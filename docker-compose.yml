@@ -1,0 +1,45 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: netcore-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: hello_db
+      MYSQL_USER: netcoreuser
+      MYSQL_PASSWORD: YourStrongPassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - netcore-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "netcoreuser", "-pYourStrongPassword"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: netcore-app
+    environment:
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__DefaultConnection: "Server=db;Database=hello_db;User=netcoreuser;Password=YourStrongPassword;"
+      DOTNET_RUNNING_IN_CONTAINER: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    networks:
+      - netcore-network
+
+volumes:
+  db_data:
+
+networks:
+  netcore-network:
+    driver: bridge
